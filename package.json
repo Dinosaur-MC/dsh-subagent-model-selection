@@ -1,18 +1,17 @@
 {
-  "name": "dsh-agent-team-model-selection",
-  "version": "0.1.1",
-  "description": "User-facing model switching for DSH Agent Teams teammates and addressed subagents.",
+  "name": "dsh-subagent-model-selection",
+  "version": "0.2.0",
+  "description": "Model selection for DSH addressed subagent sessions: a loopback host API and a minimal right-slot picker for subagent sessions outside the official model seat.",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/Dinosaur-MC/dsh-agent-team-model-selection.git"
+    "url": "git+https://github.com/Dinosaur-MC/dsh-subagent-model-selection.git"
   },
-  "homepage": "https://github.com/Dinosaur-MC/dsh-agent-team-model-selection",
+  "homepage": "https://github.com/Dinosaur-MC/dsh-subagent-model-selection",
   "bugs": {
-    "url": "https://github.com/Dinosaur-MC/dsh-agent-team-model-selection/issues"
+    "url": "https://github.com/Dinosaur-MC/dsh-subagent-model-selection/issues"
   },
   "keywords": [
     "dsh-plugin",
-    "agent-team",
     "subagent",
     "model-selection"
   ],
@@ -21,7 +20,7 @@
   "type": "module",
   "engines": {
     "node": "^22.19.0 || >=24.0.0",
-    "dsh": ">=0.2.2-rc.1 <0.5.0-0"
+    "dsh": ">=0.4.0-rc.1 <0.5.0-0"
   },
   "exports": {
     ".": "./lib/index.js",
@@ -44,7 +43,7 @@
       "inject": [
         "@deepseek-ai/dsh-api-session-controller",
         "@deepseek-ai/dsh-client-locale",
-        "@deepseek-ai/dsh-client-ui-commands",
+        "@deepseek-ai/dsh-client-ui-model-selection",
         "@deepseek-ai/dsh-api-remotes"
       ]
     }

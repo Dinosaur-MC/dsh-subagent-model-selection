@@ -1,41 +1,68 @@
-# dsh-agent-team-model-selection
+# dsh-subagent-model-selection
 
-User-facing model switching for **DSH Agent Teams teammates and addressed subagents**.
+Model selection for **DSH addressed subagent sessions** on DSH 0.4 and later.
 
-- **Host**: local HTTP API (`/dsh-teammate-model/*`) that accepts an addressed subagent/teammate, checks the model route against the live LLM registry and the profile's delegation allowlist, and applies it through the Agent model facade.
-- **UI**: the official `ModelSelect` component (copied/adapted from `dsh-client-ui-model-selection`) mounted directly in `conversation.input.right`. It uses the official catalog, official trigger/menu styling and anchoring, and keeps the selected route in a per-session remembered selection so reopening the picker does not snap back to the stale projection while a dormant teammate is pending. It does not touch, hide or re-position `conversation.input.model`, does not portal the trigger/seat (only the official menu surface is portaled), and does not change z-index. The official main-session picker stays untouched.
+DSH 0.4's official model picker already handles the root session and continuable subagents
+(Agent Teams teammates and other continuable children), including dormant children. This
+plugin fills the remaining subagent surface and exposes a small loopback API:
+
+- **Host API** (`/dsh-subagent-model/*`): validates a route against the live LLM registry and the
+  profile's `subagent-model-selection-settings` allowlist, then records the model choice.
+  Continuable children are written through `ctx.subagents.selectModel` (works for both live and
+  dormant children). Live non-continuable subagent sessions fall back to the Agent model facade.
+- **UI**: a minimal independent right-slot picker (`conversation.input.right`) that only mounts
+  for addressed subagent sessions the official `conversation.input.model` seat does not cover
+  (non-continuable, live subagents). It reuses the official `modelDirectories` catalog store and
+  talks to the host route for the selection. It does not copy, replace, hide or re-position the
+  official picker, and it never registers the `conversation.input.model` single slot.
 
 ## Why this shape
 
-The official `conversation.input.model` seat is hidden for addressed subagent sessions, and `session/selectModel` refuses subagent-owned sessions. This plugin adds a separate right-slot seat and a host route; it does not replace the official picker or the official plugin row.
+DSH 0.4 moved model selection into shared model directories and added
+`subagents.selectModel` / `subagents.selectModelByUser` for continuable children. Continuable
+subagents therefore use the official picker directly. Only non-continuable live subagents
+(one-shot/unknown) do not get an official picker, so the plugin provides a compact one.
 
 ## Compatibility
 
-- DSH `0.2.2-rc.1` through `0.2.2-rc.3`; `0.2.2-rc.3` is the verified runtime.
-- rc3 removed `useAnchoredPosition` from the client primitives. The picker keeps the official hook when present and falls back to local fixed positioning when it is not.
-- The seat stays in `conversation.input.right`; no position or z-index override is applied.
+- DSH `>=0.4.0-rc.1 <0.5.0-0` (verified against 0.4.0-rc.1; compatible with 0.4.0-rc.2).
+- Requires the `subagents` host service for durable selection. When it is unavailable, live
+  children still fall back to the Agent model facade.
+- `@deepseek-ai/dsh-client-ui-model-selection` (the official picker plugin) supplies the
+  `modelDirectories` client service and the catalog store used by the right-slot picker.
 
 ## Host API
 
-    GET  /dsh-teammate-model/health
-    GET  /dsh-teammate-model/state?sessionId=<id>&parentSessionId=<parent>
-    POST /dsh-teammate-model/select   { sessionId, parentSessionId?, provider, model, reasoningEffort? }
+    GET  /dsh-subagent-model/health
+    GET  /dsh-subagent-model/state?sessionId=<id>&parentSessionId=<parent>
+    POST /dsh-subagent-model/select   { sessionId, parentSessionId?, provider, model, reasoningEffort? }
 
 All routes are loopback-only.
+
+`state` returns:
+
+    { ok, sessionId, subagent, teammate, mode, live, name, parentSessionId, current, pending, source }
+
+`select` returns:
+
+    { ok, sessionId, applied: "live" | "recorded", via, current }
+
+Selection is validated against the registered LLM providers/models and, when
+`subagentModelSelection.allowedRoutes()` is enabled, the profile's delegation allowlist.
+Continuable dormant children are selected durably through `subagents.selectModel` without
+waking a turn. Non-continuable cold children are refused with `subagent-not-live`.
 
 ## Install
 
 ```shell
-dsh plugin --profile web add dsh-agent-team-model-selection
+dsh plugin --profile web add dsh-subagent-model-selection
 ```
-
-## Subagent support
-
-The same right-slot seat is mounted for any addressed subagent session, including Agent Teams teammates and ordinary subagent children. The host accepts a durable `origin: subagent` header (or the client-provided parent address when the live header is unavailable), stores the choice, and re-applies it when the child activates.
 
 ## Boundaries
 
-- Target must be an addressed subagent session; top-level sessions are refused.
-- Route must be registered and, when `subagentModelSelection` is enabled, present in its allowlist.
-- The right slot is the extension point; the official `conversation.input.model` single slot is never registered or hidden.
-- If the Agent model facade is unavailable at `agent/created` on a future DSH version, the host falls back to the durable `model/selection` session event; re-verify on DSH upgrades.
+- Target must be an addressed subagent session (`header.origin === "subagent"`); top-level
+  sessions are refused.
+- Route must be registered and, when the allowlist is enabled, present in it.
+- The official `conversation.input.model` single slot is never registered or hidden.
+- `applied: "recorded"` means the durable `model/selection` event was written for a dormant
+  continuable child; it is not woken by this call.

@@ -1,6 +1,6 @@
-# Host half of the teammate model picker.
+# Host half of the subagent model picker.
 # The browser half is declared through package.json dsh.client.
 - insert:
-    - id: dsh-agent-team-model-selection
-      name: dsh-agent-team-model-selection
+    - id: dsh-subagent-model-selection
+      name: dsh-subagent-model-selection
       config: {}
